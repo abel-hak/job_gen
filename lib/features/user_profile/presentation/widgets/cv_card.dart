@@ -10,6 +10,7 @@ import 'package:job_gen_mobile/features/files/domain/usecases/get_user_files.dar
 import 'package:job_gen_mobile/features/files/presentation/bloc/files_bloc.dart';
 import 'package:job_gen_mobile/features/files/presentation/bloc/files_bloc_state.dart';
 import 'package:job_gen_mobile/features/user_profile/presentation/pages/cv_viewer_page.dart';
+// No longer using web_file_picker
 
 // Use conditional imports
 // This import is only used on web platforms
@@ -581,36 +582,49 @@ class _CVCardState extends State<CVCard> {
   Future<void> _pickAndUploadCV() async {
     print('_pickAndUploadCV: Starting file picker...');
     try {
-      print('_pickAndUploadCV: Opening file picker...');
+      // Check if running on web
+      if (kIsWeb) {
+        print('_pickAndUploadCV: Running on web platform');
+        // Show a dialog explaining the limitation
+        showDialog(
+          context: context,
+          builder: (BuildContext context) {
+            return AlertDialog(
+              title: const Text('Web Platform Limitation'),
+              content: const Text(
+                'CV upload is not supported in the web version due to platform limitations. '
+                'Please use the mobile app for this feature, or contact support for assistance.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('OK'),
+                ),
+              ],
+            );
+          },
+        );
+        return;
+      }
+      
+      // For mobile platforms, use the standard FilePicker
+      print('_pickAndUploadCV: Using standard file picker for mobile');
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['pdf', 'doc', 'docx'],
-        withData: true, // This ensures we get file bytes
+        withData: true,
       );
 
-      print(
-        '_pickAndUploadCV: File picker result: ${result != null ? 'File selected' : 'No file selected'}',
-      );
-
-      if (result != null) {
+      if (result != null && result.files.isNotEmpty) {
         print('_pickAndUploadCV: File selected - ${result.files.single.name}');
-        print(
-          '_pickAndUploadCV: File size - ${result.files.single.size} bytes',
-        );
-
+        print('_pickAndUploadCV: File size - ${result.files.single.size} bytes');
+        
         if (result.files.single.bytes != null) {
-          print('_pickAndUploadCV: File bytes loaded successfully');
           setState(() => _isUploading = true);
-
-          // On web, we can directly use the bytes from the file picker
-          final bytes = result.files.single.bytes!;
+          
           final fileName = result.files.single.name;
           final fileExtension = fileName.split('.').last.toLowerCase();
-
-          print(
-            '_pickAndUploadCV: File details - Name: $fileName, Extension: $fileExtension',
-          );
-
+          
           // Map common extensions to MIME types
           final mimeTypes = {
             'pdf': 'application/pdf',
@@ -618,21 +632,20 @@ class _CVCardState extends State<CVCard> {
             'docx':
                 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
           };
-
-          final contentType =
-              mimeTypes[fileExtension] ?? 'application/octet-stream';
+          
+          final contentType = mimeTypes[fileExtension] ?? 'application/octet-stream';
           print('_pickAndUploadCV: Determined content type: $contentType');
-
+          
           if (!mounted) {
             print('_pickAndUploadCV: Widget not mounted, aborting');
             return;
           }
-
+          
           print('_pickAndUploadCV: Dispatching UploadFileEvent to FilesBloc');
           context.read<FilesBloc>().add(
             UploadFileEvent(
               fileName: fileName,
-              bytes: bytes,
+              bytes: result.files.single.bytes!,
               contentType: contentType,
               fileType: 'document',
             ),

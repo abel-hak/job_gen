@@ -3,7 +3,9 @@ import 'dart:developer' as developer;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'injection_container_web.dart' as web_di;
 import 'package:job_gen_mobile/features/auth/presentaion/bloc/auth_bloc.dart';
 import 'package:job_gen_mobile/features/auth/presentaion/pages/auth/forgot_password.dart';
 import 'package:job_gen_mobile/features/auth/presentaion/pages/auth/verify_email.dart';
@@ -59,7 +61,17 @@ Future<void> main() async {
       WidgetsFlutterBinding.ensureInitialized();
 
       try {
-        await di.init();
+        // Check if running on web platform
+        if (kIsWeb) {
+          developer.log('Running on web platform - using web-safe initialization');
+          // Use a web-safe initialization process
+          await web_di.initWebSafe();
+        } else {
+          // Use normal initialization for mobile platforms
+          developer.log('Running on mobile platform - using full initialization');
+          await di.init();
+        }
+        
         runApp(const MyApp());
       } catch (e, stackTrace) {
         developer.log('Error during app initialization: $e');
@@ -94,11 +106,22 @@ Future<void> main() async {
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 20),
-                      ElevatedButton(
-                        onPressed: () {
-                          SystemNavigator.pop();
-                        },
-                        child: const Text('Close App'),
+                      Builder(
+                        builder: (context) => ElevatedButton(
+                          onPressed: () {
+                            // Use a web-safe way to close the app
+                            if (kIsWeb) {
+                              // For web, just show a message
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Please close this browser tab')),
+                              );
+                            } else {
+                              // For mobile, use SystemNavigator
+                              SystemNavigator.pop();
+                            }
+                          },
+                          child: const Text('Close App'),
+                        ),
                       ),
                     ],
                   ),

@@ -75,10 +75,39 @@ import 'package:job_gen_mobile/features/chatbot/domain/usecases/send_message.dar
 import 'package:job_gen_mobile/features/chatbot/domain/usecases/get_user_sessions.dart';
 import 'package:job_gen_mobile/features/chatbot/domain/usecases/get_session_history.dart';
 import 'package:job_gen_mobile/features/chatbot/domain/usecases/delete_session.dart';
+import 'package:job_gen_mobile/features/chatbot/presentation/bloc/chat_bloc.dart';
 
 final sl = GetIt.instance;
 
+// Main initialization for all platforms
 Future<void> init() async {
+  // Initialize core services first
+  await initCoreServices();
+  
+  // Initialize auth services
+  await initAuthServices();
+  
+  // Initialize user profile feature
+  await user_profile.init();
+  
+  // Initialize files feature
+  await sl.registerFilesFeature();
+  
+  // Initialize admin services
+  await initAdminServices();
+  
+  // Initialize job services
+  await initJobServices();
+  
+  // Initialize chat services
+  await initChatServices();
+  
+  // Initialize contact services
+  await initContactServices();
+}
+
+// Core services initialization
+Future<void> initCoreServices() async {
   // Externals first
   final sharedPreferences = await SharedPreferences.getInstance();
   sl.registerLazySingleton(() => sharedPreferences);
@@ -91,13 +120,10 @@ Future<void> init() async {
 
   // Core
   sl.registerLazySingleton<NetworkInfo>(() => NetworkInfoImpl());
-  
-  // Initialize User Profile feature
-  await user_profile.init();
-  
-  // Initialize Files feature
-  await sl.registerFilesFeature();
+}
 
+// Auth services initialization
+Future<void> initAuthServices() async {
   // AUTH
   sl.registerFactory(
     () => AuthBloc(
@@ -123,8 +149,10 @@ Future<void> init() async {
   sl.registerLazySingleton<AuthRemoteDataSource>(
     () => AuthRemoteDataSourceImpl(sl()),
   );
+}
 
-  // ADMIN
+// Admin services initialization
+Future<void> initAdminServices() async {
   //Bloc
   sl.registerFactory(() => UserListBloc(getUsers: sl()));
   sl.registerFactory(
@@ -170,8 +198,10 @@ Future<void> init() async {
   sl.registerLazySingleton<AdminRemoteDataSource>(
     () => AdminRemoteDataSourceImpl(dio: sl()),
   );
+}
 
-  // JOBS
+// Job services initialization
+Future<void> initJobServices() async {
   // Datasources - Register local first to avoid circular dependency
   sl.registerLazySingleton<JobLocalDatasource>(
     () => JobLocalDatasourceImpl(sharedPreferences: sl()),
@@ -209,9 +239,10 @@ Future<void> init() async {
       getJobBySource: sl(),
     ),
   );
+}
 
-
-  // CHAT
+// Chat services initialization
+Future<void> initChatServices() async {
   // Data source
   sl.registerLazySingleton<ChatRemoteDataSource>(
     () => ChatRemoteDataSourceImpl(sl()),
@@ -228,22 +259,32 @@ Future<void> init() async {
   sl.registerLazySingleton(() => GetSessionHistory(sl()));
   sl.registerLazySingleton(() => DeleteSession(sl()));
 
-  //Contact
+  // Bloc
+  sl.registerFactory(
+    () => ChatBloc(
+      sendMessage: sl(),
+      getUserSessions: sl(),
+      getSessionHistory: sl(),
+      deleteSession: sl(),
+    ),
+  );
+}
+
+// Contact services initialization
+Future<void> initContactServices() async {
   //Bloc
   sl.registerFactory(() => ContactBloc(form: sl()));
 
-   // Usecases
-    sl.registerLazySingleton(()=>SubmitContactForm(sl()));
-    //repository
-      sl.registerLazySingleton<ContactRepository>(
+  // Usecases
+  sl.registerLazySingleton(()=>SubmitContactForm(sl()));
+  
+  //repository
+  sl.registerLazySingleton<ContactRepository>(
     () =>ContactRepositoryImpl(remoteDatasource: sl()),
   );
+  
   //datasource
-   sl.registerLazySingleton<ContactRemoteDatasource>(
+  sl.registerLazySingleton<ContactRemoteDatasource>(
     () => ContactRemoteDatasourceImpl(dio: sl()),
   );
-  
-
-
-
 }
